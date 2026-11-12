@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>C# to C Compiler IDE</title>
+    <style>
+        :root {
+            --bg-ide: #ffffff;
+            --bg-doc: #ffffff;
+            --bg-panel-header: #f8f9fa;
+            --border-color: #e1e4e8;
+            --text-main: #24292f;
+            --text-muted: #57606a;
+            --primary: #0969da;
+            --primary-hover: #0856b6;
+            --success: #1a7f37;
+            --success-hover: #15662c;
+            --font-code: "Consolas", "Courier New", Courier, monospace;
+            --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: var(--font-ui);
+            background-color: var(--bg-ide);
+            color: var(--text-main);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* IDE Top Bar */
+        header {
+            background-color: var(--bg-panel-header);
+            border-bottom: 1px solid var(--border-color);
+            padding: 10px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .brand-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 600;
+            font-size: 15px;
+            color: var(--text-main);
+        }
+
+        .brand-badge {
+            background: #eef2ff;
+            color: #4f46e5;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: 4px;
+            border: 1px solid #c7d2fe;
+        }
+
+        .toolbar {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        button {
+            font-family: var(--font-ui);
+            font-size: 13px;
+            font-weight: 500;
+            border-radius: 6px;
+            cursor: pointer;
+            padding: 6px 14px;
+            border: 1px solid var(--border-color);
+            background: #ffffff;
+            color: var(--text-main);
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.15s ease-in-out;
+        }
+
+        button:hover {
+            background: #f3f4f6;
+        }
+
+        button.btn-primary {
+            background: var(--success);
+            color: #ffffff;
+            border-color: var(--success);
+            font-weight: 600;
+        }
+
+        button.btn-primary:hover {
+            background: var(--success-hover);
+            border-color: var(--success-hover);
+        }
+
+        select {
+            padding: 6px 10px;
+            font-size: 13px;
+            border-radius: 6px;
+            border: 1px solid var(--border-color);
+            background: #ffffff;
+            color: var(--text-main);
+            font-family: var(--font-ui);
+        }
+
+        /* Workspace Grid */
+        .workspace {
+            flex: 1;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            background-color: var(--border-color);
+            gap: 1px; /* Divider line */
+            height: calc(100vh - 85px);
+        }
+
+        .panel {
+            background-color: var(--bg-doc);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .panel-header {
+            background-color: var(--bg-panel-header);
+            border-bottom: 1px solid var(--border-color);
+            padding: 8px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .editor-container {
+            flex: 1;
+            display: flex;
+            position: relative;
+            background: var(--bg-doc);
+            overflow: hidden;
+        }
+
+        .line-numbers {
+            width: 48px;
+            padding: 14px 6px;
+            background: #ffffff;
+            color: #8c959f;
+            text-align: right;
+            font-family: var(--font-code);
+            font-size: 13px;
+            line-height: 20px;
+            user-select: none;
+            border-right: 1px solid #f0f1f3;
+            overflow-y: hidden;
+            white-space: pre-line;
+        }
+
+        textarea {
+            flex: 1;
+            padding: 14px;
+            border: none;
+            outline: none;
+            resize: none;
+            font-family: var(--font-code);
+            font-size: 13px;
+            line-height: 20px;
+            background-color: var(--bg-doc);
+            color: #1f2328;
+            white-space: pre;
+            overflow-wrap: normal;
+            overflow-x: auto;
+            tab-size: 4;
+        }
+
+        /* Footer Status Bar */
+        footer {
+            height: 28px;
+            background-color: var(--bg-panel-header);
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 16px;
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .status-dot {
+            width: 7px;
+            height: 7px;
+            background-color: #2da44e;
+            border-radius: 50%;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header / Menu -->
+    <header>
+        <div class="brand-title">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#24292f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="16 18 22 12 16 6"></polyline>
+                <polyline points="8 6 2 12 8 18"></polyline>
+            </svg>
+            <span>C# &rarr; C Compiler Studio</span>
+            <span class="brand-badge">White Theme</span>
+        </div>
+
+        <div class="toolbar">
+            <label for="templateSelect" style="font-size: 12px; color: var(--text-muted);">Samples:</label>
+            <select id="templateSelect" onchange="loadPreset(this.value)">
+                <option value="hello">Hello World</option>
+                <option value="math">Functions & Calculations</option>
+                <option value="structs">Class/Struct Mapping</option>
+            </select>
+            <button onclick="clearEditor()">Clear</button>
+            <button class="btn-primary" onclick="compileCode()">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                    <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                </svg>
+                Compile to C
+            </button>
+        </div>
+    </header>
+
+    <!-- Document Panels -->
+    <main class="workspace">
+        <!-- Input Area: C# -->
+        <section class="panel">
+            <div class="panel-header">
+                <span>C#</span>
+                <span style="font-size: 11px; color: var(--text-muted);">Input Source</span>
+            </div>
+            <div class="editor-container">
+                <div id="csharp-lines" class="line-numbers">1</div>
+                <textarea id="csharp-code" spellcheck="false" placeholder="Write or paste your C# code here..."></textarea>
+            </div>
+        </section>
+
+        <!-- Output Area: C -->
+        <section class="panel">
+            <div class="panel-header">
+                <span>C</span>
+                <button onclick="copyToClipboard()" style="padding: 2px 8px; font-size: 11px;">Copy C Code</button>
+            </div>
+            <div class="editor-container">
+                <div id="c-lines" class="line-numbers">1</div>
+                <textarea id="c-code" spellcheck="false" readonly placeholder="Compiled C output will appear here..."></textarea>
+            </div>
+        </section>
+    </main>
+
+    <!-- Status Bar -->
+    <footer>
+        <div class="status-badge">
+            <div class="status-dot"></div>
+            <span id="compiler-status">Compiler Ready</span>
+        </div>
+        <div>UTF-8 &bull; Spaces: 4 &bull; C99 Standard Target</div>
+    </footer>
+
+    <script>
+        const csharpInput = document.getElementById('csharp-code');
+        const cOutput = document.getElementById('c-code');
+        const csLines = document.getElementById('csharp-lines');
+        const cLines = document.getElementById('c-lines');
+        const statusText = document.getElementById('compiler-status');
+
+        // Presets
+        const presets = {
+            hello: `using System;
+
+namespace HelloWorldApp 
+{
+    class Program 
+    {
+        static void Main(string[] args) 
+        {
+            Console.WriteLine("Hello, World from C#!");
+            int count = 5;
+            for (int i = 0; i < count; i++) 
+            {
+                Console.WriteLine("Iteration: " + i);
+            }
+        }
+    }
+}`,
+            math: `using System;
+
+class Calculator
+{
+    static int Factorial(int n)
+    {
+        if (n <= 1) return 1;
+        return n * Factorial(n - 1);
+    }
+
+    static void Main()
+    {
+        int number = 5;
+        int result = Factorial(number);
+        Console.WriteLine("Factorial is: " + result);
+    }
+}`,
+            structs: `using System;
+
+public class Point
+{
+    public int X;
+    public int Y;
+}
+
+class Program
+{
+    static void Main()
+    {
+        Point pt;
+        pt.X = 10;
+        pt.Y = 20;
+        Console.WriteLine("Coordinates: " + pt.X + ", " + pt.Y);
+    }
+}`
+        };
+
+        // Synchronize Line Numbers & Scrolling
+        function updateLineNumbers(textarea, lineContainer) {
+            const lines = textarea.value.split('\n').length;
+            let str = '';
+            for (let i = 1; i <= Math.max(lines, 1); i++) {
+                str += i + '\n';
+            }
+            lineContainer.textContent = str;
+        }
+
+        csharpInput.addEventListener('input', () => {
+            updateLineNumbers(csharpInput, csLines);
+        });
+
+        csharpInput.addEventListener('scroll', () => {
+            csLines.scrollTop = csharpInput.scrollTop;
+        });
+
+        cOutput.addEventListener('scroll', () => {
+            cLines.scrollTop = cOutput.scrollTop;
+        });
+
+        // Tab Key support
+        csharpInput.addEventListener('keydown', function(e) {
+            if (e.key === 'Tab') {
+                e.preventDefault();
+                const start = this.selectionStart;
+                const end = this.selectionEnd;
+                this.value = this.value.substring(0, start) + "    " + this.value.substring(end);
+                this.selectionStart = this.selectionEnd = start + 4;
+                updateLineNumbers(csharpInput, csLines);
+            }
+        });
+
+        // C# to C Transpilation Core
+        function compileCode() {
+            statusText.textContent = "Compiling C# to C...";
+            const rawCS = csharpInput.value;
+
+            try {
+                let out = transpileCSharpToC(rawCS);
+                cOutput.value = out;
+                updateLineNumbers(cOutput, cLines);
+                statusText.textContent = "Compilation Successful";
+            } catch (err) {
+                cOutput.value = "/* Compilation Error: \n" + err.message + "\n*/";
+                statusText.textContent = "Compilation Failed";
+            }
+        }
+
+        function transpileCSharpToC(source) {
+            let lines = source.split('\n');
+            let output = [];
+            let inClass = false;
+            let classNames = new Set();
+
+            output.push("/* ------------------------------------------------");
+            output.push(" * Auto-generated C Code");
+            output.push(" * Translated from C# Source");
+            output.push(" * Target: ANSI C / C99");
+            output.push(" * ------------------------------------------------ */");
+            output.push("#include <stdio.h>");
+            output.push("#include <stdlib.h>");
+            output.push("#include <stdbool.h>");
+            output.push("#include <string.h>");
+            output.push("");
+
+            for (let i = 0; i < lines.length; i++) {
+                let line = lines[i];
+                let trimmed = line.trim();
+
+                // 1. Skip namespaces and usings
+                if (trimmed.startsWith("using ") || trimmed.startsWith("namespace ")) {
+                    continue;
+                }
+
+                // 2. Class definition -> C Struct mapping
+                let classMatch = trimmed.match(/(?:public\s+|private\s+|internal\s+)?class\s+([A-Za-z0-9_]+)/);
+                if (classMatch) {
+                    let className = classMatch[1];
+                    if (className === "Program") {
+                        // Skip wrapping Program class
+                        continue;
+                    } else {
+                        classNames.add(className);
+                        output.push(`typedef struct {`);
+                        continue;
+                    }
+                }
+
+                // Close struct if closing brace of non-Program class
+                if (trimmed === "}" && inClass) {
+                    inClass = false;
+                    output.push(`} ${[...classNames].pop()};`);
+                    continue;
+                }
+
+                // 3. Main method mapping
+                if (trimmed.match(/static\s+void\s+Main\s*\((.*)\)/) || trimmed.match(/static\s+void\s+Main\s*\(\)/)) {
+                    output.push("int main(int argc, char* argv[]) {");
+                    continue;
+                }
+
+                // 4. Console.WriteLine handling
+                // Handle Console.WriteLine("text" + var) or Console.WriteLine(var)
+                if (trimmed.includes("Console.WriteLine")) {
+                    let printContent = trimmed.match(/Console\.WriteLine\((.*)\);/);
+                    if (printContent) {
+                        let inner = printContent[1].trim();
+                        // Handle simple string concatenation like "text: " + var
+                        if (inner.includes('+')) {
+                            let parts = inner.split('+').map(p => p.trim());
+                            let fmt = "";
+                            let vars = [];
+                            parts.forEach(part => {
+                                if (part.startsWith('"') && part.endsWith('"')) {
+                                    fmt += part.slice(1, -1);
+                                } else {
+                                    // Treat numbers/identifiers as integer by default in C representation
+                                    fmt += "%d";
+                                    vars.push(part);
+                                }
+                            });
+                            let comma = vars.length > 0 ? ", " + vars.join(", ") : "";
+                            output.push(line.replace(/Console\.WriteLine\(.*\);/, `printf("${fmt}\\n"${comma});`));
+                        } else if (inner.startsWith('"') && inner.endsWith('"')) {
+                            // Plain string literal
+                            output.push(line.replace(/Console\.WriteLine\(.*\);/, `printf(${inner.slice(0, -1)}\\n");`));
+                        } else {
+                            // Raw expression or number
+                            output.push(line.replace(/Console\.WriteLine\(.*\);/, `printf("%d\\n", ${inner});`));
+                        }
+                        continue;
+                    }
+                }
+
+                // 5. Types translations
+                let processed = line
+                    .replace(/\bstring\b/g, "char*")
+                    .replace(/\bboolean\b/g, "bool")
+                    .replace(/\bstatic\s+/g, "")     // Strip static from member funcs for flat C
+                    .replace(/\bpublic\s+/g, "")     // Strip public
+                    .replace(/\bprivate\s+/g, "");   // Strip private
+
+                output.push(processed);
+            }
+
+            // Clean up trailing braces matching removed namespaces/program classes
+            let result = output.join('\n');
+            
+            // Add return 0 before end of main if missing
+            if (result.includes("int main") && !result.includes("return 0;")) {
+                result = result.replace(/}\s*$/, "    return 0;\n}\n");
+            }
+
+            return result;
+        }
+
+        function loadPreset(key) {
+            if (presets[key]) {
+                csharpInput.value = presets[key];
+                updateLineNumbers(csharpInput, csLines);
+                compileCode();
+            }
+        }
+
+        function clearEditor() {
+            csharpInput.value = '';
+            cOutput.value = '';
+            updateLineNumbers(csharpInput, csLines);
+            updateLineNumbers(cOutput, cLines);
+            statusText.textContent = "Cleared";
+        }
+
+        function copyToClipboard() {
+            if (!cOutput.value) return;
+            navigator.clipboard.writeText(cOutput.value).then(() => {
+                const prev = statusText.textContent;
+                statusText.textContent = "C code copied to clipboard!";
+                setTimeout(() => statusText.textContent = prev, 2500);
+            });
+        }
+
+        // Initialize with default preset
+        window.onload = () => {
+            loadPreset('hello');
+        };
+    </script>
+</body>
+</html>
